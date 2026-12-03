@@ -22,6 +22,18 @@ os.environ["PKG_CONFIG_PATH"] = prefix + ":/usr/lib"
 
 setup_sdk(target="11.0", sdk_version="native")
 
+# pyobjc-core calls ffi_find_closure_for_code_np, which only Apple's libffi
+# provides. Linked against the jhbuild libffi, that symbol stays unresolved and
+# binds to the system libffi at runtime, which cannot find closures allocated by
+# the jhbuild one and crashes when freeing them. The SDK libffi has to come
+# first, but Python's own LDSHARED already puts the jhbuild prefix in front of
+# it, so the linker command is replaced and the remaining flags come from
+# LDFLAGS.
+module_extra_env["python-pyobjc-core"] = {
+    "LDSHARED": f"{os.environ['CC']} -bundle -undefined dynamic_lookup "
+    f"-L{os.environ['SDKROOT']}/usr/lib",
+}
+
 os.environ["GTLS_SYSTEM_CA_FILE"] = "/etc/ssl/cert.pem"
 
 os.environ["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"
